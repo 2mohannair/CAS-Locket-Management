@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Locker Inventory – Issue/Return</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background:#f7f7f7; }
+    .container { background:#fff; padding:20px; border-radius:10px; box-shadow:0 4px 10px rgba(0,0,0,0.1); max-width:760px; margin:auto; }
+    h1 { margin:0 0 6px; color:#003366; }
+    .sub { color:#555; margin:0 0 16px; }
+    .toolbar { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+    .btn { background:#0073e6; color:#fff; border:none; border-radius:6px; padding:10px 16px; font-weight:bold; cursor:pointer; transition:.2s; }
+    .btn:hover { opacity:.9; }
+    .btn.green { background:#2e7d32; }
+    .btn.gray { background:#546e7a; }
+    .list { margin-top:10px; }
+    .item { display:grid; grid-template-columns: 28px 1fr 110px; align-items:center; gap:10px; padding:10px; border-bottom:1px solid #eee; }
+    .item label { font-weight:600; color:#333; }
+    .qty { width:90px; }
+    .footer { margin-top:18px; color:#777; font-size:13px; }
+    .warn { color:#d32f2f; font-weight:bold; display:none; margin-top:8px; }
+    .header-row { display:flex; justify-content:space-between; align-items:center; }
+    .locker-badge { background:#e3f2fd; color:#01579b; padding:6px 10px; border-radius:999px; font-weight:600; }
+    .empty { padding:14px; background:#fff3e0; border:1px solid #ffe0b2; border-radius:8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header-row">
+      <div>
+        <h1>Locker Inventory</h1>
+        <p class="sub">Scan the locker QR → Select items → Issue or Return</p>
+      </div>
+      <div id="lockerBadge" class="locker-badge">Locker: —</div>
+    </div>
+
+    <div class="toolbar">
+      <button class="btn gray" id="selectAllBtn">Select All</button>
+      <button class="btn gray" id="clearAllBtn">Clear</button>
+      <button class="btn" id="issueBtn">Issue Selected</button>
+      <button class="btn green" id="returnBtn">Return Selected</button>
+    </div>
+
+    <div id="warn" class="warn">Please select at least one item.</div>
+    <div id="list" class="list"></div>
+    <div id="empty" class="empty" style="display:none;">No items found for this locker. Check the QR or locker code.</div>
+
+    <div class="footer">
+      Tip: Adjust quantity if taking/returning more than one of the same item.
+    </div>
+  </div>
+
+<script>
+  // ====== CONFIG: UPDATE THESE to your Google Forms ======
+  const ISSUE_FORM_BASE  = "https://docs.google.com/forms/d/e/1FAIpQLSc1HuLyO5Iyyl5x8JJhaSxBe2E3L_NZvVIrPXlq24MkYywnWA/viewform?usp=pp_url";
+  const RETURN_FORM_BASE = "https://docs.google.com/forms/d/e/1FAIpQLSfFlbhwGaXpY-ln9pb9PvimIUDdm4_IqDKWbuaacMh2XW_Bgw/viewform?usp=pp_url";
+
+  // Replace with your actual entry IDs (Get prefilled link → copy entry.xxxxxx)
+  const FIELD_LOCKER = "entry.1111111111"; // Locker Code
+  const FIELD_ACTION = "entry.2222222222"; // Issue or Return
+  const FIELD_ITEMS  = "entry.3333333333"; // Items list with quantities
+
+  // ====== INVENTORY from your CSV (D=Instrument Name, K=Asset Location) ======
+  const LOCKER_INVENTORY = {
+    "LOCKER-18": [
+      "PDS_Mobile","PDS_S7_Tab","CVHMS_S7FE_Tab","Common_USB Camera","Common_Laptop",
+      "Common_Tire_wear_gauge","Common_ToughBook_CAD13599","Common_ToughBook_CAD60010",
+      "Common_TPMS_Sensor(No Antenna)","Common_OBD2_DB26"
+    ],
+    "LOCKER-07": [
+      "CVHMS_TCU_01","CVHMS_TCU_02","CVHMS_TCU_03","CVHMS_32Gb_Pen_drive","CVHMS_PowerBank",
+      "Common_Jetson Nano","Common_Jetson orin","Common_Keyboard_Mouse","Common_Y Splitter_01",
+      "Common_Y Splitter_02","Common_Video Capture Card","Common_HDMI Cable_01",
+      "Common_HDMI Convertor_01","Common_HDMI Convertor_02","Common_CSI Camera_01",
+      "Common_CSI Camera_02","Common_CSI Camera_Rpi","Common_SD Cards(2)",
+      "Common_Display_with_Cover","Common_CANHAT_Analyser_Rpi"
+    ],
+    "LOCKER-12": [
+      "VTPMS_Raspi_02","VTPMS_Wiring Harness_02","VTPMS_Display_02","VTPMS_Controller_02",
+      "VTPMS_Power Bank_02","Common_HDMI Cable_big_02","CapEx_CAN_Tool_01","NVH_Controller_01",
+      "NVH_Wiring_Harness_01","NVH_Accelerometer_01","NVH_Screen_01","NVH_MCU_01","NVH_Mounting Stand_01"
+    ],
+    "LOCKER-11": [
+      "RDMS_Power_Bank_02","RDMS_Controller_02","RDMS_Wiring_Harness_02","RDMS_Screen_02",
+      "RDMS_Mounting Stand_02","RDMS_Power_Bank_03","RDMS_Controller_03","RDMS_Wiring_Harness_3",
+      "RDMS_Screen_03","RDMS_Mounting Stand_03"
+    ],
+    "LOCKER-06": [
+      "Tech_Net setter","Tech_Wiring Harness_2","Tech_Fab_Circuit Assy_2","Tech_Mouse Keyboard",
+      "Tech_Power Adapter1","Tech_Rendering Unit","Tech_Power Adapter2","Tech_Power Adapter3",
+      "Tech_Location Tracker","Tech_Fab_Circuit Assy_1","Tech_Fab_ECU","Tech_Accelerometer","Tech_PowerBank Charger"
+    ],
+    "LOCKER-02": ["Description by user"]
+  };
+  // ====== END INVENTORY ======
+
+  function getParam(name) {
+    const url = new URL(window.location.href);
+    return url.searchParams.get(name);
+  }
+
+  const lockerCode = getParam("locker");
+  const listEl  = document.getElementById("list");
+  const warnEl  = document.getElementById("warn");
+  const emptyEl = document.getElementById("empty");
+  const lockerBadge = document.getElementById("lockerBadge");
+  lockerBadge.textContent = "Locker: " + (lockerCode || "—");
+
+  const items = LOCKER_INVENTORY[lockerCode] || [];
+  if (!lockerCode || items.length === 0) {
+    emptyEl.style.display = "block";
+  } else {
+    items.forEach((name, idx) => {
+      const row = document.createElement("div");
+      row.className = "item";
+
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.id = `cb-${idx}`;
+
+      const label = document.createElement("label");
+      label.setAttribute("for", `cb-${idx}`);
+      label.textContent = name;
+
+      const qty = document.createElement("input");
+      qty.type = "number"; qty.min = "1"; qty.value = "1";
+      qty.className = "qty"; qty.title = "Quantity";
+
+      row.appendChild(cb); row.appendChild(label); row.appendChild(qty);
+      listEl.appendChild(row);
+    });
+  }
+
+  document.getElementById("selectAllBtn").onclick = () => {
+    Array.from(document.querySelectorAll(".item input[type='checkbox']")).forEach(cb => cb.checked = true);
+  };
+  document.getElementById("clearAllBtn").onclick = () => {
+    Array.from(document.querySelectorAll(".item input[type='checkbox']")).forEach(cb => cb.checked = false);
+  };
+
+  function buildFormURL(base, action, locker, selections) {
+    const itemsText = selections.map(s => `${s.name} x${s.qty}`).join("; ");
+    const params = new URLSearchParams();
+    params.set(FIELD_LOCKER, locker || "");
+    params.set(FIELD_ACTION, action);
+    params.set(FIELD_ITEMS, itemsText);
+    return `${base}&${params.toString()}`;
+  }
+
+  function getSelections() {
+    const rows = Array.from(document.querySelectorAll(".item"));
+    const picks = [];
+    rows.forEach(row => {
+      const cb  = row.querySelector("input[type='checkbox']");
+      const qty = row.querySelector("input[type='number']");
+      const name = row.querySelector("label").textContent;
+      if (cb.checked) {
+        const q = Math.max(1, parseInt(qty.value || "1", 10));
+        picks.push({ name, qty: q });
+      }
+    });
+    return picks;
+  }
+
+  function requireSelection() {
+    const picks = getSelections();
+    if (picks.length === 0) {
+      warnEl.style.display = "block";
+      setTimeout(() => warnEl.style.display = "none", 2500);
+      return null;
+    }
+    return picks;
+  }
+
+  document.getElementById("issueBtn").onclick = () => {
+    const picks = requireSelection(); if (!picks) return;
+    const url = buildFormURL(ISSUE_FORM_BASE, "Issue", lockerCode, picks);
+    window.open(url, "_blank");
+  };
+  document.getElementById("returnBtn").onclick = () => {
+    const picks = requireSelection(); if (!picks) return;
+    const url = buildFormURL(RETURN_FORM_BASE, "Return", lockerCode, picks);
+    window.open(url, "_blank");
+  };
+</script>
+</body>
+</html>

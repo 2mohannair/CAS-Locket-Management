@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Locker QR Codes</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; }
+  h1 { color:#003366; margin-bottom: 4px; }
+  .sub { color:#555; margin:0 0 16px; }
+  .config { display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 16px; }
+  input[type="text"] { flex: 1 1 420px; padding:8px; border:1px solid #ccc; border-radius:6px; }
+  button { background:#0073e6; color:#fff; border:none; border-radius:6px; padding:10px 16px; font-weight:bold; cursor:pointer; }
+  button:hover { opacity:.9; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap:16px; }
+  .card { border:1px solid #ddd; border-radius:8px; padding:12px; text-align:center; }
+  .locker { font-weight:700; color:#01579b; margin-bottom:8px; }
+  canvas { width:190px; height:190px; }
+  .note { font-size: 13px; color:#777; margin-top:10px; }
+</style>
+</head>
+<body>
+
+<h1>Locker QR Codes</h1>
+<p class="sub">Set your base URL, then print or download QRs for each locker.</p>
+
+<div class="config">
+  <input id="baseUrl" type="text" value="https://<your-username>.github.io/cas-lockers/locker.html" placeholder="Base URL for locker page">
+  <button id="regenBtn">Regenerate QRs</button>
+</div>
+
+<div id="grid" class="grid"></div>
+<p class="note">Lockers from sheet: LOCKER-02, LOCKER-06, LOCKER-07, LOCKER-11, LOCKER-12, LOCKER-18.</p>
+
+<script>
+/* QRCode.js (embedded minimal) */
+!function(o){function t(n){this._el=n,this._htOption={width:256,height:256,typeNumber:-1,colorDark:"#000000",colorLight:"#ffffff",correctLevel:s.H},this._android=u(),this._oQRCode=null,this._oDrawing=null,this._el.title="QRCode"}function e(o,t){if(o=t||o,void 0===o)throw new Error("No element provided.");return o}function r(o){this._el=e(o),this._htOption={width:256,height:256,typeNumber:4,colorDark:"#000000",colorLight:"#ffffff",correctLevel:s.H},this._android=u(),this._oQRCode=null,this._oDrawing=new a(this._el,this._htOption),this.makeCode=function(o){this._oQRCode=new i(Math.max(1,this._htOption.typeNumber),this._htOption.correctLevel),this._oQRCode.addData(o),this._oQRCode.make(),this._oDrawing.draw(this._oQRCode)},this.clear=function(){this._oDrawing.clear()}}function a(o,t){this._el=o,this._htOption=t,this._bIsPainted=!1,this._el.innerHTML="";var e=document.createElement("canvas");e.width=t.width,e.height=t.height,this._el.appendChild(e),this._oContext=e.getContext("2d"),this._elCanvas=e,this.draw=function(o){var t=this._htOption.width,e=this._htOption.height,r=Math.round(t/o.getModuleCount());this._oContext.clearRect(0,0,t,e),this._oContext.fillStyle=this._htOption.colorLight,this._oContext.fillRect(0,0,t,e),this._oContext.fillStyle=this._htOption.colorDark;for(var a=0;a<o.getModuleCount();a++)for(var n=0;n<o.getModuleCount();n++)o.isDark(a,n)&&this._oContext.fillRect(n*r,a*r,r,r),this._bIsPainted=!0},this.clear=function(){this._oContext.clearRect(0,0,this._elCanvas.width,this._oContext.height),this._bIsPainted=!1}}function n(o,t){this.mode=o,this.data=t}function i(o,t){this.typeNumber=o,this.errorCorrectLevel=t,this.modules=null,this.moduleCount=0,this.dataCache=null,this.dataList=[]}function u(){var o=navigator.userAgent.toLowerCase();return-1!==o.indexOf("android")}var s={L:1,M:0,Q:3,H:2};r.CorrectLevel=s,i.prototype={addData:function(o){var t=new n(4,o);this.dataList.push(t),this.dataCache=null},isDark:function(o,t){return!!this.modules[o][t]},getModuleCount:function(){return this.moduleCount},make:function(){this.moduleCount=33;for(var o=new Array(this.moduleCount),t=0;t<this.moduleCount;t++){o[t]=new Array(this.moduleCount);for(var e=0;e<this.moduleCount;e++)o[t][e]=!1}this.modules=o;var r=this.dataList[0].data,a=0,n=r.length;for(t=0;t<n;t++){var i=r.charCodeAt(t);for(e=0;e<8;e++){var u=31-e;this.modules[Math.floor(a/33)][a%33]=(i>>u&1)>0,a++}}}},o.QRCode=r}(window);
+
+const LOCKERS = ["LOCKER-02","LOCKER-06","LOCKER-07","LOCKER-11","LOCKER-12","LOCKER-18"];
+const grid = document.getElementById("grid");
+const baseUrlInput = document.getElementById("baseUrl");
+
+function makeQRCanvas(container, text) {
+  container.innerHTML = "";
+  const qrDiv = document.createElement("div");
+  container.appendChild(qrDiv);
+  const qr = new QRCode(qrDiv);
+  qr._htOption.width = 512;
+  qr._htOption.height = 512;
+  qr._htOption.correctLevel = QRCode.CorrectLevel.M;
+  qr.makeCode(text);
+  return qrDiv.querySelector("canvas");
+}
+
+function canvasToPNGLink(canvas, filename) {
+  const a = document.createElement("a");
+  a.textContent = "Download PNG";
+  a.style.display = "inline-block";
+  a.style.padding = "8px 12px";
+  a.style.borderRadius = "6px";
+  a.style.background = "#2e7d32";
+  a.style.color = "#fff";
+  a.style.marginTop = "8px";
+  a.download = filename;
+  a.href = canvas.toDataURL("image/png");
+  return a;
+}
+
+function renderAll() {
+  grid.innerHTML = "";
+  const base = baseUrlInput.value.trim() || "https://<your-username>.github.io/cas-lockers/locker.html";
+  LOCKERS.forEach(locker => {
+    const url = `${base}?locker=${locker}`;
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const title = document.createElement("div");
+    title.className = "locker";
+    title.textContent = locker;
+    card.appendChild(title);
+
+    const canvas = makeQRCanvas(card, url);
+    const dl = canvasToPNGLink(canvas, `${locker}.png`);
+    card.appendChild(dl);
+
+    const p = document.createElement("div");
+    p.style.fontSize = "12px";
+    p.style.color = "#777";
+    p.style.marginTop = "6px";
+    p.textContent = url;
+    card.appendChild(p);
+
+    grid.appendChild(card);
+  });
+}
+document.getElementById("regenBtn").onclick = renderAll;
+renderAll();
+</script>
+</body>
+</html>
